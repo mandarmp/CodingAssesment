@@ -69,18 +69,20 @@ class MEAPlotter:
             
         return pd.DataFrame(stats_list)
 
-    def plot_bars(self, df, x, y, order=None, palette=None, title=None, ax=None):
+    def plot_bars(self, df, x, y, order=None, palette=None, title=None, ax=None, add_title=True, y_unit=None):
         """
         STEP 2: Pure Visualization.
         Draws the Bar+Strip plot and significance brackets on a given axis.
         Returns the axis.
+        When add_title=False, caller is responsible for titles.
+        y_unit: optional string for y-axis label (e.g. metric name like "Count", "Rate"); passed from notebook.
         """
         if ax is None:
             fig, ax = plt.subplots(figsize=(6, 6))
 
         # 1. Bar Plot
         sns.barplot(data=df, x=x, y=y, order=order, palette=palette,
-                    errorbar='se', capsize=0.15, alpha=0.8, 
+                    errorbar='se', capsize=0.15, alpha=0.8, width=0.5, # thinner bars via width=0.5
                     edgecolor='black', linewidth=1.5, ax=ax)
 
         # 2. Strip Plot
@@ -93,15 +95,20 @@ class MEAPlotter:
             pairs = list(combinations(order, 2))
             try:
                 annotator = Annotator(ax, pairs, data=df, x=x, y=y, order=order)
-                annotator.configure(test='t-test_welch', text_format='star', loc='outside', verbose=False)
+                # Moved text_format into pvalue_format to allow for fontsize to be set
+                annotator.configure(test='t-test_welch', loc='outside', verbose=False,
+                                    pvalue_format={'text_format': 'star', 'fontsize': 14})
                 annotator.apply_and_annotate()
             except Exception as e:
                 print(f"(!) Could not draw brackets: {e}")
 
-        # Formatting
-        ax.set_title(title if title else y, fontweight='bold', pad=15)
+        if add_title:
+            ax.set_title(title if title else y, fontweight='bold', pad=15)
         ax.set_xlabel("")
-        ax.set_ylabel(y.replace('_', ' '), fontweight='bold')
+        # Formatting: bigger text for bar labels (x ticks), y-axis label, y-axis ticks
+        y_label = y_unit if y_unit is not None else y.replace('_', ' ')
+        ax.set_ylabel(y_label, fontweight='bold', fontsize=14)
+        ax.tick_params(axis='both', labelsize=12)
         sns.despine(ax=ax)
         
         return ax
